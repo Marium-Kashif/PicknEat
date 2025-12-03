@@ -1,0 +1,151 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  user_id       Int       @id @default(autoincrement())
+  name          String
+  email         String    @unique
+  password_hash String
+  role          Role
+  department    String? 
+  wallet_balance Decimal  @db.Decimal(10,2) @default(1000.00)
+  created_at    DateTime  @default(now())
+  orders        Order[]
+  favorites     Favorite[]
+  notifications Notification[]
+  feedbacks     Feedback[]
+  walletTransactions WalletTransaction[]
+}
+
+enum Role {
+  student
+  faculty
+  admin
+}
+
+model Menu {
+  item_id     Int      @id @default(autoincrement())
+  name        String
+  description String?
+  category    String?
+  price       Decimal  @db.Decimal(10,2)
+  image_url   String?
+  is_available Boolean @default(true)
+  created_at  DateTime @default(now())
+  orderItems  OrderItem[]
+  favoriteOf  Favorite[]
+  stock       Stock?
+}
+
+model Order {
+  order_id    Int       @id @default(autoincrement())
+  user        User      @relation(fields: [userId], references: [user_id])
+  userId      Int
+  status      OrderStatus @default(pending)
+  total_amount Decimal?  @db.Decimal(10,2)
+  payment_method PaymentMethod
+  pickup_code  String? 
+  created_at   DateTime  @default(now())
+  orderItems   OrderItem[]
+  payment      Payment?
+  feedback     Feedback?
+}
+
+enum OrderStatus {
+  pending
+  preparing
+  ready
+  completed
+  cancelled
+}
+
+enum PaymentMethod {
+  cash
+  online
+}
+
+model OrderItem {
+  order_item_id Int     @id @default(autoincrement())
+  order         Order   @relation(fields:[orderId], references:[order_id])
+  orderId       Int
+  item          Menu    @relation(fields:[itemId], references:[item_id])
+  itemId        Int
+  quantity      Int
+  price         Decimal @db.Decimal(10,2)
+}
+
+model Payment {
+  payment_id Int @id @default(autoincrement())
+  order      Order @relation(fields:[orderId], references:[order_id])
+  orderId    Int @unique
+  method     PaymentMethod
+  amount     Decimal @db.Decimal(10,2)
+  status     PaymentStatus @default(pending)
+  created_at DateTime @default(now())
+}
+
+enum PaymentStatus {
+  pending
+  success
+  failed
+}
+
+model WalletTransaction {
+  transaction_id String @id
+  user           User @relation(fields:[userId], references:[user_id])
+  userId         Int
+  amount         Decimal @db.Decimal(10,2)
+  payment_method String // jazzcash, easypaisa
+  phone_number   String
+  status         String @default("completed") // completed, failed
+  created_at     DateTime @default(now())
+}
+
+model Favorite {
+  favorite_id Int @id @default(autoincrement())
+  user        User @relation(fields:[userId], references:[user_id])
+  userId      Int
+  item        Menu @relation(fields:[itemId], references:[item_id])
+  itemId      Int
+  created_at  DateTime @default(now())
+}
+
+model Notification {
+  notification_id Int @id @default(autoincrement())
+  user            User @relation(fields:[userId], references:[user_id])
+  userId          Int
+  message         String
+  type            NotificationType
+  is_read         Boolean @default(false)
+  created_at      DateTime @default(now())
+}
+
+enum NotificationType {
+  order
+  stock
+  system
+}
+
+model Stock {
+  item_id   Int @id
+  quantity  Int
+  updated_at DateTime @updatedAt
+  menu       Menu @relation(fields:[item_id], references:[item_id])
+}
+
+model Feedback {
+  feedback_id Int @id @default(autoincrement())
+  order       Order? @relation(fields:[orderId], references:[order_id])
+  orderId     Int? @unique
+  user        User  @relation(fields:[userId], references:[user_id])
+  userId      Int
+  rating      Int
+  comments    String?
+  created_at  DateTime @default(now())
+}
